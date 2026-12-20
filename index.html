@@ -167,6 +167,14 @@ footer .social img{width:48px;height:48px;border-radius:50%;display:block}
 .fld input,.fld textarea,.fld select{width:100%;background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--fg);font:inherit;outline:none;color-scheme:dark}
 .fld input:focus,.fld textarea:focus,.fld select:focus{border-color:var(--amb)}
 .fld .err{color:#ff8a80;font-size:.8rem;display:none}
+.cod{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:14px;background:#16161b;cursor:pointer;text-transform:none;letter-spacing:0}
+.cod input{position:absolute;opacity:0;pointer-events:none}
+.cod .cb{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #cfc6bd;display:grid;place-items:center;transition:.2s}
+.cod .cb::after{content:"";width:10px;height:10px;border-radius:50%;background:#e32636;transform:scale(0);transition:transform .2s}
+.cod input:checked+.cb{border-color:#e32636}.cod input:checked+.cb::after{transform:scale(1)}
+.cod input:focus-visible+.cb{outline:2px solid #d9b36a;outline-offset:2px}
+.cod span b{display:block;font-size:.98rem;color:#f4efe8}.cod small{display:block;color:var(--mut);font-size:.8rem;margin-top:2px}
+#fcod .cod,#fcod .cod *{text-transform:none;letter-spacing:0}#fcod .cod span b{letter-spacing:.01em}#fcod.bad .cod{border-color:#ff5a4f}
 .fld.bad input,.fld.bad textarea{border-color:#ff5a4f}.fld.bad .err{display:block}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .send{width:100%;margin-top:18px;background:linear-gradient(135deg,#27c35a,#128c3f);color:#fff;font-weight:700;padding:15px;border-radius:14px;letter-spacing:.06em;box-shadow:0 10px 30px #1fa84f44}
@@ -398,6 +406,7 @@ body.lock{overflow:hidden}
       <div class="fld"><label for="mode">Order type</label><select id="mode"><option>Delivery</option><option>Takeaway</option><option>Dine-in</option></select></div>
       <div class="g2"><div class="fld" id="fn"><label for="oname">Name</label><input id="oname" autocomplete="name" maxlength="60"><span class="err">Please add your real name</span></div><div class="fld" id="fp"><label for="ophone">Phone</label><input id="ophone" inputmode="tel" autocomplete="tel" maxlength="16"><span class="err">Add a real 10 digit mobile number</span></div></div>
       <div class="fld" id="fa"><label for="oaddr">Delivery address</label><textarea id="oaddr" rows="3" maxlength="250" autocomplete="street-address" placeholder="House or flat number, street, landmark"></textarea><span class="err">Please add your full address (house no, street, landmark)</span></div>
+      <div class="fld" id="fcod"><label class="cod" for="ocod"><input type="checkbox" id="ocod"><i class="cb"></i><span><b>Cash on Delivery (COD)</b><small>I will pay the order amount in cash when it reaches my home.</small></span></label><span class="err">Please tick this to place your order</span></div>
       <div class="fld" id="floc"><small id="locSt" class="sm">After you send the order, WhatsApp will ask you to share your location. It helps our rider find you.</small></div>
       <div class="fld"><label for="onote">Note for the kitchen (optional)</label><input id="onote" maxlength="200"></div>
       <button class="send" id="sendO" disabled>Send order on WhatsApp</button>
@@ -632,18 +641,18 @@ const RL={k:'cb_rl',get(){try{return JSON.parse(LS.get(this.k)||'[]').filter(x=>
   wait(){const l=this.get();if(l.length&&Date.now()-l[l.length-1]<18e4)return 'Please wait a few minutes before sending another request.';if(l.length>=3)return 'Too many requests from this phone. Please call us instead.';return ''},
   mark(){const l=this.get();l.push(Date.now());LS.set(this.k,JSON.stringify(l))}};
 function warn(btn,msg){let p=btn.nextElementSibling;if(!p||!p.classList.contains('wmsg')){p=document.createElement('p');p.className='sm wmsg';p.setAttribute('role','alert');p.style.color='#ff7a7a';btn.after(p)}p.textContent=msg}
-function gate(btn){if(($('#hpot')||{}).value)return false;if(Date.now()-T0<4000){warn(btn,'Please try again.');return false}const w=RL.wait();if(w){warn(btn,w);return false}warn(btn,'');return true}
+function gate(btn){if(($('#hpot')||{}).value)return false;warn(btn,'');return true}
 function lock(btn){btn.disabled=true;setTimeout(()=>{btn.disabled=false},6000)}
 const bad=(id,on)=>$(id).classList.toggle('bad',on);
 let LOC=null;
-$('#mode').onchange=()=>{const d=$('#mode').value==='Delivery';$('#fa').style.display=d?'':'none';$('#floc').style.display=d?'':'none'};
+$('#mode').onchange=()=>{const d=$('#mode').value==='Delivery';$('#fa').style.display=d?'':'none';$('#floc').style.display=d?'':'none';$('#fcod').style.display=d?'':'none'};
 $('#sendO').onclick=()=>{const b=$('#sendO');
   const name=CLEAN($('#oname').value),ph=$('#ophone').value.trim(),ad=CLEAN($('#oaddr').value),del=$('#mode').value==='Delivery';
-  const bn=!okName(name),bp=!okPhone(ph),ba=del&&!okAddr(ad);
-  bad('#fn',bn);bad('#fp',bp);bad('#fa',ba);if(bn||bp||ba)return;
+  const bn=!okName(name),bp=!okPhone(ph),ba=del&&!okAddr(ad),bc=del&&!$('#ocod').checked;
+  bad('#fn',bn);bad('#fp',bp);bad('#fa',ba);bad('#fcod',bc);if(bn||bp||ba||bc)return;
   if(!gate(b))return;
   const lines=Cart.lines.map(l=>`- ${CLEAN(l.key)} x ${l.q}${l.price?' = '+inr(l.price*l.q):' (price to be confirmed)'}${l.sp?' [Spice: '+CLEAN(l.sp)+']':''}${l.note?' ['+CLEAN(l.note)+']':''}`);
-  let t=`Hello The Chinese Box, I would like to order:\n${lines.join('\n')}\n\nTotal: ${inr(Cart.total())}${Cart.lines.some(l=>!l.price)?' (plus dishes with price to be confirmed)':''}\nOrder type: ${$('#mode').value}\nName: ${name}\nPhone: +91 ${digits10(ph)}`;
+  let t=`Hello The Chinese Box, I would like to order:\n${lines.join('\n')}\n\nTotal: ${inr(Cart.total())}${Cart.lines.some(l=>!l.price)?' (plus dishes with price to be confirmed)':''}\nOrder type: ${$('#mode').value}${del?'\nPayment: Cash on Delivery (COD)':''}\nName: ${name}\nPhone: +91 ${digits10(ph)}`;
   if(del){t+=`\nAddress: ${ad}\n\nPlease share your location here on WhatsApp (tap the + / clip icon, then Location) so we can reach you easily.`}const nt=CLEAN($('#onote').value);if(nt)t+=`\nNote: ${nt}`;
   RL.mark();lock(b);Fx.run(()=>wa(t),'wa')};
 (function(){const s=$('#rtime');let h='';for(let m=13*60;m<=23*60+30;m+=30){const H=Math.floor(m/60),M=m%60,ap=H>=12?'PM':'AM',h12=((H+11)%12)+1;h+=`<option>${h12}:${String(M).padStart(2,'0')} ${ap}</option>`}s.innerHTML=h;s.value='8:00 PM';
